@@ -131,13 +131,21 @@
           </el-table-column>
           <el-table-column prop="isHot" label="推荐状态" width="120">
             <template #default="scope">
-              <el-switch
-                v-model="scope.row.isHot"
-                active-value="recommended"
-                inactive-value="not_recommended"
-                @change="handleStatusChange(scope.row)"
-                class="status-switch"
-              />
+              <el-tag 
+                :type="scope.row.isHot ? 'danger' : 'info'"
+                :effect="scope.row.isHot ? 'dark' : 'plain'"
+                class="status-tag"
+              >
+                {{ scope.row.isHot ? '已推荐' : '未推荐' }}
+              </el-tag>
+              <el-button 
+                type="text" 
+                size="small" 
+                @click="handleStatusToggle(scope.row)"
+                class="status-toggle-button"
+              >
+                {{ scope.row.isHot ? '取消推荐' : '设为推荐' }}
+              </el-button>
             </template>
           </el-table-column>
           <el-table-column label="操作" min-width="180" fixed="right">
@@ -539,7 +547,8 @@ onMounted(async () => {
 const fetchCategories = async () => {
   try {
     const response = await axios.get('/api/admin/categories')
-    categories.value = response.data.data || []
+    // 过滤掉后端返回的"全部"选项，因为前端已经手动添加了
+    categories.value = (response.data.data || []).filter(category => category.value !== 'all')
     // 生成分类映射
     categoryMap.value = {}
     categories.value.forEach(category => {
@@ -696,23 +705,25 @@ const handleDeleteProduct = async (id) => {
   }
 
 /**
- * 商品状态变化
- * 功能：更新商品状态
+ * 商品状态切换
+ * 功能：切换商品的推荐状态
  * @param {object} product - 商品对象
  */
-const handleStatusChange = async (product) => {
-    try {
-      await axios.put(`/api/admin/goods/${product.id}`, {
-        isHot: product.isHot === 'recommended' ? true : false
-      })
-      // 不显示默认提示，避免页面加载时出现大量提示
-    } catch (error) {
-      // 恢复原状态
-      product.isHot = product.isHot === 'recommended' ? 'not_recommended' : 'recommended'
-      ElMessage.error('状态更新失败')
-      console.error('Error updating status:', error)
-    }
+const handleStatusToggle = async (product) => {
+  try {
+    // 切换状态
+    const newStatus = !product.isHot
+    await axios.put(`/api/admin/goods/${product.id}`, {
+      isHot: newStatus
+    })
+    // 更新本地状态
+    product.isHot = newStatus
+    ElMessage.success(newStatus ? '设为推荐成功' : '取消推荐成功')
+  } catch (error) {
+    ElMessage.error('状态更新失败')
+    console.error('Error updating status:', error)
   }
+}
 
 /**
  * 图片上传成功处理
@@ -911,6 +922,18 @@ const handleSubmitForm = async () => {
 .status-tag {
   margin-top: 4px;
   animation: pulse 2s infinite;
+  margin-right: 8px;
+}
+
+.status-toggle-button {
+  font-size: 12px;
+  padding: 0;
+  margin-top: 4px;
+}
+
+.status-toggle-button:hover {
+  color: #ff9a9e;
+  text-decoration: underline;
 }
 
 .category-tag {

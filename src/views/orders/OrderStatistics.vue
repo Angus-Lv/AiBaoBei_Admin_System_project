@@ -29,6 +29,7 @@
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           style="width: 300px; margin-left: 16px"
+          unlink-panels
           @change="handleCustomDateChange"
         />
       </div>
@@ -171,9 +172,9 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="createdAt" label="下单时间" width="170" align="center">
+          <el-table-column prop="createTime" label="下单时间" width="170" align="center">
             <template #default="scope">
-              {{ formatDate(scope.row.createdAt) }}
+              {{ formatDate(scope.row.createTime) }}
             </template>
           </el-table-column>
         </el-table>
@@ -255,11 +256,14 @@ const statistics = ref({
   totalAmount: 0,
   completedOrders: 0,
   refundOrders: 0,
-  orderTrend: 0,
-  amountTrend: 0,
+  orderTrend: [],
+  amountTrend: [],
   completionRate: 0,
   refundRate: 0
 })
+
+// 订单状态分布数据
+const statusDistribution = ref([])
 
 /**
  * 后端需要实现的订单数据结构（用于最近订单）
@@ -284,8 +288,16 @@ watch(() => route.path, () => {
   })
 })
 
+// 监听图表类型变化，切换图表数据
+watch(chartType, () => {
+  nextTick(() => {
+    initTrendChart()
+  })
+})
+
 // 生命周期
-onMounted(() => {
+onMounted(async () => {
+  await updateStatistics()
   initCharts()
 })
 
@@ -350,17 +362,38 @@ const handleViewAllOrders = () => {
 const updateStatistics = async () => {
   loading.value = true
   try {
-    const params = {
-      timeRange: timeRange.value
+    // 获取订单统计数据
+    const statisticsResponse = await axios.get('/api/admin/orders/statistics')
+    const statisticsData = statisticsResponse.data.data
+    
+    // 计算完成率和退款率
+    const completionRate = statisticsData.totalOrders > 0 
+      ? (statisticsData.completedOrders / statisticsData.totalOrders) * 100 
+      : 0
+    const refundRate = statisticsData.totalOrders > 0 
+      ? (statisticsData.refundOrders / statisticsData.totalOrders) * 100 
+      : 0
+    
+    // 更新统计数据
+    statistics.value = {
+      ...statistics.value,
+      totalOrders: statisticsData.totalOrders || 0,
+      totalAmount: statisticsData.totalAmount || 0,
+      completedOrders: statisticsData.completedOrders || 0,
+      refundOrders: statisticsData.refundOrders || 0,
+      amountTrend: statisticsData.amountTrend || [],
+      orderTrend: statisticsData.orderTrend || [],
+      completionRate: completionRate,
+      refundRate: refundRate
     }
     
-    if (timeRange.value === 'custom' && customDateRange.value && customDateRange.value.length === 2) {
-      params.startDate = customDateRange.value[0]
-      params.endDate = customDateRange.value[1]
-    }
+    // 获取订单状态分布
+    const statusDistributionResponse = await axios.get('/api/admin/orders/status-distribution')
+    statusDistribution.value = statusDistributionResponse.data.data || []
     
-    const response = await axios.get('/api/admin/statistics/sales', { params })
-    statistics.value = response.data.data
+    // 获取最近订单数据
+    const salesResponse = await axios.get('/api/admin/statistics/sales')
+    recentOrders.value = salesResponse.data.data.recentOrders || []
   } catch (error) {
     ElMessage.error('获取统计数据失败')
     console.error('获取统计数据失败:', error)
@@ -421,10 +454,12 @@ const initTrendChart = () => {
   }
   
   // 绘制数据线（从后端获取数据后更新）
-  const data = [0, 0, 0, 0, 0, 0, 0]
+  const data = chartType.value === 'amount' 
+    ? (statistics.value.amountTrend || [0]) 
+    : (statistics.value.orderTrend || [0])
   const maxValue = Math.max(...data) || 1
   const minValue = Math.min(...data) || 0
-  const stepX = 520 / (data.length - 1)
+  const stepX = data.length > 1 ? 520 / (data.length - 1) : 520
   
   ctx.strokeStyle = '#FF69B4'
   ctx.lineWidth = 3
@@ -484,16 +519,51 @@ const initStatusChart = () => {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   
+  // 绘制背景
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, 300, 300)
+  
   // 从后端获取数据后更新
-  const data = [
-    { label: '已完成', value: 0, color: '#67C23A' },
-    { label: '待付款', value: 0, color: '#909399' },
-    { label: '待自提', value: 0, color: '#409EFF' },
-    { label: '退款中', value: 0, color: '#E6A23C' },
-    { label: '已取消', value: 0, color: '#F56C6C' }
-  ]
+  const statusMap = {
+    'pending': '待付款',
+    'unshipped': '待自提',
+    'shipped': '待确认自提',
+    'completed': '已完成',
+    'cancelled': '已取消',
+    'refunding': '退款中',
+    'refunded': '已退款'
+  }
+  
+  const colorMap = {
+    'pending': '#909399',
+    'unshipped': '#409EFF',
+    'shipped': '#E6A23C',
+    'completed': '#67C23A',
+    'cancelled': '#F56C6C',
+    'refunding': '#E6A23C',
+    'refunded': '#F56C6C'
+  }
+  
+  // 过滤掉count为0的状态
+  const data = statusDistribution.value
+    .filter(item => (item.count || 0) > 0)
+    .map(item => ({
+      label: statusMap[item.status] || item.status,
+      value: item.count || 0,
+      color: colorMap[item.status] || '#909399'
+    }))
   
   const total = data.reduce((sum, item) => sum + item.value, 0)
+  
+  if (total === 0) {
+    // 没有数据时显示提示
+    ctx.fillStyle = '#606266'
+    ctx.font = '14px Arial'
+    ctx.textAlign = 'center'
+    ctx.fillText('暂无数据', 150, 150)
+    return
+  }
+  
   let startAngle = -Math.PI / 2
   
   data.forEach(item => {

@@ -593,7 +593,8 @@ onMounted(async () => {
 const fetchCategories = async () => {
   try {
     const response = await axios.get('/api/admin/categories')
-    categories.value = response.data.data || []
+    // 过滤掉后端返回的"全部"选项，因为前端已经手动添加了
+    categories.value = (response.data.data || []).filter(category => category.value !== 'all')
     // 生成分类映射
     categoryMap.value = {}
     categories.value.forEach(category => {

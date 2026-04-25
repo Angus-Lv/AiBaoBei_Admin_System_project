@@ -38,8 +38,8 @@
               class="filter-select"
             >
               <el-option label="全部状态" value="all" />
-              <el-option label="处理中" value="processing" />
-              <el-option label="已完成" value="completed" />
+              <el-option label="待处理" value="pending" />
+              <el-option label="已批准" value="approved" />
               <el-option label="已拒绝" value="rejected" />
             </el-select>
           </el-col>
@@ -52,6 +52,7 @@
               end-placeholder="结束日期"
               style="width: 100%"
               class="filter-date"
+              unlink-panels
             />
           </el-col>
           <el-col :span="4">
@@ -73,61 +74,45 @@
           stripe
         >
           <el-table-column type="index" label="#" width="60" align="center" />
-          <el-table-column prop="orderNo" label="订单号" min-width="180">
-            <template #default="scope">
-              <el-tag type="info" effect="plain" size="small">
-                {{ scope.row.orderNo }}
-              </el-tag>
-            </template>
-          </el-table-column>
+          <el-table-column prop="orderId" label="订单号" min-width="180">
+                <template #default="scope">
+                  <el-tag type="info" effect="plain" size="small">
+                    {{ scope.row.orderId }}
+                  </el-tag>
+                </template>
+              </el-table-column>
           <el-table-column label="用户信息" min-width="180">
             <template #default="scope">
               <div class="user-info">
                 <div class="user-name">
                   <el-icon><User /></el-icon>
-                  {{ scope.row.userName }}
-                </div>
-                <div class="user-phone">
-                  <el-icon><Phone /></el-icon>
-                  {{ scope.row.userPhone }}
+                  {{ scope.row.memberNickname }}
                 </div>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="商品信息" min-width="220">
-            <template #default="scope">
-              <div class="product-info">
-                <div v-for="(item, index) in scope.row.products" :key="index" class="product-item">
-                  <span class="product-name">{{ item.name }}</span>
-                  <el-tag size="small" type="info" plain class="product-quantity">
-                    ×{{ item.quantity }}
-                  </el-tag>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column prop="refundReason" label="退款原因" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="reason" label="退款原因" min-width="200" show-overflow-tooltip />
           <el-table-column prop="refundAmount" label="退款金额" width="120" align="right">
             <template #default="scope">
               <div class="refund-amount">¥{{ scope.row.refundAmount }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="refundTime" label="申请时间" width="170" align="center">
+          <el-table-column prop="createTime" label="申请时间" width="170" align="center">
             <template #default="scope">
               <div class="refund-time">
                 <el-icon><Clock /></el-icon>
-                {{ formatDate(scope.row.refundTime) }}
+                {{ formatDate(scope.row.createTime) }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="refundStatus" label="退款状态" width="110" align="center">
+          <el-table-column prop="status" label="退款状态" width="110" align="center">
             <template #default="scope">
               <el-tag
-                :type="statusTypeMap[scope.row.refundStatus]"
+                :type="statusTypeMap[scope.row.status]"
                 size="default"
                 effect="dark"
               >
-                {{ statusMap[scope.row.refundStatus] }}
+                {{ statusMap[scope.row.status] }}
               </el-tag>
             </template>
           </el-table-column>
@@ -148,7 +133,7 @@
                   size="small"
                   link
                   @click="handleApproveRefund(scope.row)"
-                  v-if="scope.row.refundStatus === 'processing'"
+                  v-if="scope.row.status === 'pending'"
                 >
                   <el-icon><Check /></el-icon>
                   同意退款
@@ -158,7 +143,7 @@
                   size="small"
                   link
                   @click="handleRejectRefund(scope.row)"
-                  v-if="scope.row.refundStatus === 'processing'"
+                  v-if="scope.row.status === 'pending'"
                 >
                   <el-icon><Close /></el-icon>
                   拒绝退款
@@ -202,19 +187,19 @@
           </h3>
           <el-descriptions :column="2" border>
             <el-descriptions-item label="订单号">
-              <el-tag type="info" effect="plain">{{ currentRefund.orderNo }}</el-tag>
+              <el-tag type="info" effect="plain">{{ currentRefund.orderId }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="用户姓名">
               <el-icon><User /></el-icon>
-              {{ currentRefund.userName }}
-            </el-descriptions-item>
-            <el-descriptions-item label="联系电话">
-              <el-icon><Phone /></el-icon>
-              {{ currentRefund.userPhone }}
+              {{ currentRefund.memberNickname }}
             </el-descriptions-item>
             <el-descriptions-item label="申请时间">
               <el-icon><Clock /></el-icon>
-              {{ formatDate(currentRefund.refundTime) }}
+              {{ formatDate(currentRefund.createTime) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="处理时间" v-if="currentRefund.processTime">
+              <el-icon><Clock /></el-icon>
+              {{ formatDate(currentRefund.processTime) }}
             </el-descriptions-item>
           </el-descriptions>
         </div>
@@ -245,18 +230,18 @@
           </h3>
           <el-descriptions :column="1" border class="refund-descriptions">
             <el-descriptions-item label="退款原因" class="refund-item">
-              <div class="refund-reason">{{ currentRefund.refundReason }}</div>
+              <div class="refund-reason">{{ currentRefund.reason }}</div>
             </el-descriptions-item>
             <el-descriptions-item label="退款金额" class="refund-item">
               <span class="refund-amount">¥{{ currentRefund.refundAmount }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="退款状态" class="refund-item">
-              <el-tag :type="statusTypeMap[currentRefund.refundStatus]" class="refund-status-tag">
-                {{ statusMap[currentRefund.refundStatus] }}
+              <el-tag :type="statusTypeMap[currentRefund.status]" class="refund-status-tag">
+                {{ statusMap[currentRefund.status] }}
               </el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="备注" class="refund-item">
-              <div class="refund-notes">{{ currentRefund.refundNotes || '无' }}</div>
+              <div class="refund-notes">{{ currentRefund.remark || '无' }}</div>
             </el-descriptions-item>
           </el-descriptions>
         </div>
@@ -315,6 +300,7 @@ import {
   Goods
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import axios from 'axios'
 
 // 响应式数据
 const searchKeyword = ref('') // 搜索关键词
@@ -329,14 +315,14 @@ const currentRefund = ref(null) // 当前选中的退款记录
 
 // 状态映射
 const statusMap = {
-  'processing': '处理中',
-  'completed': '已完成',
+  'pending': '待处理',
+  'approved': '已批准',
   'rejected': '已拒绝'
 }
 
 const statusTypeMap = {
-  'processing': 'warning',
-  'completed': 'success',
+  'pending': 'warning',
+  'approved': 'success',
   'rejected': 'danger'
 }
 
@@ -392,29 +378,31 @@ onMounted(() => {
  * 触发条件：点击搜索按钮或回车键
  * 功能：重置页码并调用API获取数据
  */
-const handleSearch = () => {
+const handleSearch = async () => {
   currentPage.value = 1
-  // 这里可以调用API获取数据
-  // 示例：
-  // loading.value = true
-  // try {
-  //   const response = await axios.get('/api/refunds', {
-  //     params: {
-  //       keyword: searchKeyword.value,
-  //       status: selectedStatus.value === 'all' ? '' : selectedStatus.value,
-  //       startDate: dateRange.value[0] || '',
-  //       endDate: dateRange.value[1] || '',
-  //       page: currentPage.value,
-  //       pageSize: pageSize.value
-  //     }
-  //   })
-  //   refundList.value = response.data.items
-  //   total.value = response.data.total
-  // } catch (error) {
-  //   ElMessage.error('获取退款列表失败')
-  // } finally {
-  //   loading.value = false
-  // }
+  loading.value = true
+  try {
+    const params = {
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      orderId: searchKeyword.value,
+      status: selectedStatus.value === 'all' ? '' : selectedStatus.value
+    }
+    
+    if (dateRange.value && dateRange.value.length === 2) {
+      params.startDate = dateRange.value[0]
+      params.endDate = dateRange.value[1]
+    }
+    
+    const response = await axios.get('/api/admin/refunds/list', { params })
+    refundList.value = response.data.data.list
+    total.value = response.data.data.total
+  } catch (error) {
+    ElMessage.error('获取退款列表失败')
+    console.error('获取退款列表失败:', error)
+  } finally {
+    loading.value = false
+  }
 }
 
 /**
@@ -422,12 +410,12 @@ const handleSearch = () => {
  * 触发条件：点击刷新按钮
  * 功能：重置所有筛选条件并重新搜索
  */
-const handleRefresh = () => {
+const handleRefresh = async () => {
   searchKeyword.value = ''
   selectedStatus.value = 'all'
   dateRange.value = []
   currentPage.value = 1
-  handleSearch()
+  await handleSearch()
 }
 
 /**
@@ -435,12 +423,12 @@ const handleRefresh = () => {
  * 触发条件：点击重置按钮
  * 功能：重置所有筛选条件并重新搜索
  */
-const handleResetFilter = () => {
+const handleResetFilter = async () => {
   searchKeyword.value = ''
   selectedStatus.value = 'all'
   dateRange.value = []
   currentPage.value = 1
-  handleSearch()
+  await handleSearch()
 }
 
 /**
@@ -448,9 +436,10 @@ const handleResetFilter = () => {
  * 触发条件：改变每页显示条数
  * @param {number} size - 每页显示条数
  */
-const handleSizeChange = (size) => {
+const handleSizeChange = async (size) => {
   pageSize.value = size
   currentPage.value = 1
+  await handleSearch()
 }
 
 /**
@@ -458,8 +447,9 @@ const handleSizeChange = (size) => {
  * 触发条件：点击分页按钮
  * @param {number} current - 当前页码
  */
-const handleCurrentChange = (current) => {
+const handleCurrentChange = async (current) => {
   currentPage.value = current
+  await handleSearch()
 }
 
 /**
@@ -467,17 +457,15 @@ const handleCurrentChange = (current) => {
  * 触发条件：点击查看详情按钮
  * @param {object} refund - 退款记录
  */
-const handleViewDetail = (refund) => {
-  currentRefund.value = refund
+const handleViewDetail = async (refund) => {
   detailDialogVisible.value = true
-  // 这里可以调用API获取详细信息
-  // 示例：
-  // try {
-  //   const response = await axios.get(`/api/refunds/${refund.id}`)
-  //   currentRefund.value = response.data
-  // } catch (error) {
-  //   ElMessage.error('获取退款详情失败')
-  // }
+  try {
+    const response = await axios.get(`/api/admin/refunds/${refund.id}`)
+    currentRefund.value = response.data.data
+  } catch (error) {
+    ElMessage.error('获取退款详情失败')
+    console.error('获取退款详情失败:', error)
+  }
 }
 
 /**
@@ -490,23 +478,18 @@ const handleApproveRefund = (refund) => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'success'
-  }).then(() => {
-    // 这里可以调用API同意退款
-    // 示例：
-    // try {
-    //   await axios.put(`/api/refunds/${refund.id}/approve`)
-    //   ElMessage.success('退款已同意')
-    //   handleSearch() // 刷新列表
-    // } catch (error) {
-    //   ElMessage.error('同意退款失败')
-    // }
-    
-    // 模拟操作
-    const index = refundList.value.findIndex(item => item.id === refund.id)
-    if (index !== -1) {
-      refundList.value[index].refundStatus = 'completed'
+  }).then(async () => {
+    try {
+      await axios.put(`/api/admin/refunds/${refund.id}/process`, {
+        status: 'approved',
+        remark: '同意退款'
+      })
+      ElMessage.success('退款已同意')
+      await handleSearch() // 刷新列表
+    } catch (error) {
+      ElMessage.error('同意退款失败')
+      console.error('同意退款失败:', error)
     }
-    ElMessage.success('退款已同意')
   }).catch(() => {
     // 取消操作
   })
@@ -523,26 +506,18 @@ const handleRejectRefund = (refund) => {
     cancelButtonText: '取消',
     inputPattern: /\S+/,
     inputErrorMessage: '请输入拒绝原因'
-  }).then(({ value }) => {
-    // 这里可以调用API拒绝退款
-    // 示例：
-    // try {
-    //   await axios.put(`/api/refunds/${refund.id}/reject`, {
-    //     reason: value
-    //   })
-    //   ElMessage.success('退款已拒绝')
-    //   handleSearch() // 刷新列表
-    // } catch (error) {
-    //   ElMessage.error('拒绝退款失败')
-    // }
-    
-    // 模拟操作
-    const index = refundList.value.findIndex(item => item.id === refund.id)
-    if (index !== -1) {
-      refundList.value[index].refundStatus = 'rejected'
-      refundList.value[index].refundNotes = value
+  }).then(async ({ value }) => {
+    try {
+      await axios.put(`/api/admin/refunds/${refund.id}/process`, {
+        status: 'rejected',
+        remark: value
+      })
+      ElMessage.success('退款已拒绝')
+      await handleSearch() // 刷新列表
+    } catch (error) {
+      ElMessage.error('拒绝退款失败')
+      console.error('拒绝退款失败:', error)
     }
-    ElMessage.success('退款已拒绝')
   }).catch(() => {
     // 取消操作
   })

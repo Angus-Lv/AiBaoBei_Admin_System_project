@@ -13,289 +13,206 @@
         </div>
       </template>
       
-      <!-- 标签页 -->
-      <el-tabs v-model="activeTab" class="order-tabs">
-        <el-tab-pane label="订单列表" name="orders">
-          <!-- 搜索和筛选 -->
-          <div class="search-filter-section">
-            <el-row :gutter="16">
-              <el-col :span="6">
-                <el-input
-                  v-model="searchKeyword"
-                  placeholder="搜索订单号、用户姓名或手机号"
-                  prefix-icon="Search"
-                  clearable
-                  @keyup.enter="handleSearch"
-                  class="search-input"
+      <!-- 订单列表 -->
+      <div class="search-filter-section">
+        <el-row :gutter="16">
+          <el-col :span="6">
+            <el-input
+              v-model="searchKeyword"
+              placeholder="搜索订单号、用户姓名或手机号"
+              prefix-icon="Search"
+              clearable
+              @keyup.enter="handleSearch"
+              class="search-input"
+            >
+              <template #append>
+                <el-button @click="handleSearch" :icon="Search">搜索</el-button>
+              </template>
+            </el-input>
+          </el-col>
+          <el-col :span="4">
+            <el-select
+              v-model="selectedStatus"
+              placeholder="订单状态"
+              clearable
+              class="filter-select"
+            >
+              <el-option label="全部状态" value="all" />
+              <el-option label="待付款" value="pending" />
+              <el-option label="待自提" value="unshipped" />
+              <el-option label="待确认自提" value="shipped" />
+              <el-option label="已完成" value="completed" />
+              <el-option label="已取消" value="cancelled" />
+              <el-option label="退款中" value="refunding" />
+              <el-option label="已退款" value="refunded" />
+            </el-select>
+          </el-col>
+          <el-col :span="6">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              style="width: 100%"
+              class="filter-date"
+              unlink-panels
+            />
+          </el-col>
+          <el-col :span="4">
+            <el-button type="info" plain @click="handleResetFilter" :icon="RefreshLeft">
+              重置
+            </el-button>
+          </el-col>
+        </el-row>
+      </div>
+      
+      <!-- 订单列表 -->
+      <div class="order-table-section">
+        <el-table
+          v-loading="loading"
+          :data="filteredOrders"
+          style="width: 100%"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold' }"
+          :cell-style="{ padding: '16px 0' }"
+          stripe
+        >
+          <el-table-column type="index" label="#" width="60" align="center" />
+          <el-table-column prop="orderNo" label="订单号" min-width="180">
+            <template #default="scope">
+              <el-tag type="info" effect="plain" size="small">
+                {{ scope.row.orderNo }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="用户信息" min-width="180">
+            <template #default="scope">
+              <div class="user-info">
+                <div class="user-name">
+                  <el-icon><User /></el-icon>
+                  {{ scope.row.userName }}
+                </div>
+                <div class="user-phone">
+                  <el-icon><Phone /></el-icon>
+                  {{ scope.row.userPhone }}
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="商品信息" min-width="220">
+            <template #default="scope">
+              <div class="product-info">
+                <div v-for="(item, index) in scope.row.products" :key="index" class="product-item">
+                  <span class="product-name">{{ item.name }}</span>
+                  <el-tag size="small" type="info" plain class="product-quantity">
+                    ×{{ item.quantity }}
+                  </el-tag>
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="订单金额" width="140" align="right">
+            <template #default="scope">
+              <div class="order-price">
+                <div class="price-main">¥{{ scope.row.totalAmount }}</div>
+                <div v-if="scope.row.discount > 0" class="price-discount">
+                  优惠¥{{ scope.row.discount }}
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="订单状态" width="160" align="center">
+            <template #default="scope">
+              <el-tag
+                v-if="scope.row.status === 'refunding' || scope.row.status === 'refunded'"
+                type="warning"
+                size="default"
+                effect="dark"
+                class="refund-status-tag"
+                @click="handleGoToRefund"
+              >
+                <el-icon><RefreshLeft /></el-icon>
+                用户申请退款
+              </el-tag>
+              <el-tag
+                v-else
+                :type="statusTypeMap[scope.row.status]"
+                size="default"
+                effect="dark"
+              >
+                {{ statusMap[scope.row.status] }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="下单时间" width="170" align="center">
+            <template #default="scope">
+              <div class="order-time">
+                <el-icon><Clock /></el-icon>
+                {{ formatDate(scope.row.createTime) }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="180" fixed="right" align="center">
+            <template #default="scope">
+              <div class="action-buttons">
+                <el-button
+                  type="primary"
+                  size="small"
+                  link
+                  @click="handleViewOrder(scope.row)"
                 >
-                  <template #append>
-                    <el-button @click="handleSearch" :icon="Search">搜索</el-button>
-                  </template>
-                </el-input>
-              </el-col>
-              <el-col :span="4">
-                <el-select
-                  v-model="selectedStatus"
-                  placeholder="订单状态"
-                  clearable
-                  class="filter-select"
-                >
-                  <el-option label="全部状态" value="all" />
-                  <el-option label="待付款" value="pending" />
-                  <el-option label="待自提" value="unshipped" />
-                  <el-option label="待确认自提" value="shipped" />
-                  <el-option label="已完成" value="completed" />
-                  <el-option label="已取消" value="cancelled" />
-                  <el-option label="退款中" value="refunding" />
-                  <el-option label="已退款" value="refunded" />
-                </el-select>
-              </el-col>
-              <el-col :span="6">
-                <el-date-picker
-                  v-model="dateRange"
-                  type="daterange"
-                  range-separator="至"
-                  start-placeholder="开始日期"
-                  end-placeholder="结束日期"
-                  style="width: 100%"
-                  class="filter-date"
-                />
-              </el-col>
-              <el-col :span="4">
-                <el-button type="info" plain @click="handleResetFilter" :icon="RefreshLeft">
-                  重置
+                  <el-icon><View /></el-icon>
+                  查看
                 </el-button>
-              </el-col>
-            </el-row>
-          </div>
-          
-          <!-- 订单列表 -->
-          <div class="order-table-section">
-            <el-table
-              v-loading="loading"
-              :data="filteredOrders"
-              style="width: 100%"
-              :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold' }"
-              :cell-style="{ padding: '16px 0' }"
-              stripe
-            >
-              <el-table-column type="index" label="#" width="60" align="center" />
-              <el-table-column prop="orderNo" label="订单号" min-width="180">
-                <template #default="scope">
-                  <el-tag type="info" effect="plain" size="small">
-                    {{ scope.row.orderNo }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="用户信息" min-width="180">
-                <template #default="scope">
-                  <div class="user-info">
-                    <div class="user-name">
-                      <el-icon><User /></el-icon>
-                      {{ scope.row.userName }}
-                    </div>
-                    <div class="user-phone">
-                      <el-icon><Phone /></el-icon>
-                      {{ scope.row.userPhone }}
-                    </div>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="商品信息" min-width="220">
-                <template #default="scope">
-                  <div class="product-info">
-                    <div v-for="(item, index) in scope.row.products" :key="index" class="product-item">
-                      <span class="product-name">{{ item.name }}</span>
-                      <el-tag size="small" type="info" plain class="product-quantity">
-                        ×{{ item.quantity }}
-                      </el-tag>
-                    </div>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="订单金额" width="140" align="right">
-                <template #default="scope">
-                  <div class="order-price">
-                    <div class="price-main">¥{{ scope.row.totalAmount }}</div>
-                    <div v-if="scope.row.discount > 0" class="price-discount">
-                      优惠¥{{ scope.row.discount }}
-                    </div>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="订单状态" width="160" align="center">
-                <template #default="scope">
-                  <el-tag
-                    v-if="scope.row.status === 'refunding' || scope.row.status === 'refunded'"
-                    type="warning"
-                    size="default"
-                    effect="dark"
-                    class="refund-status-tag"
-                    @click="handleGoToRefund"
-                  >
-                    <el-icon><RefreshLeft /></el-icon>
-                    用户申请退款
-                  </el-tag>
-                  <el-tag
-                    v-else
-                    :type="statusTypeMap[scope.row.status]"
-                    size="default"
-                    effect="dark"
-                  >
-                    {{ statusMap[scope.row.status] }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="下单时间" width="170" align="center">
-                <template #default="scope">
-                  <div class="order-time">
-                    <el-icon><Clock /></el-icon>
-                    {{ formatDate(scope.row.createdAt) }}
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="180" fixed="right" align="center">
-                <template #default="scope">
-                  <div class="action-buttons">
-                    <el-button
-                      type="primary"
-                      size="small"
-                      link
-                      @click="handleViewOrder(scope.row)"
-                    >
-                      <el-icon><View /></el-icon>
-                      查看
-                    </el-button>
-                    <el-button
-                      type="success"
-                      size="small"
-                      link
-                      @click="handleShipOrder(scope.row)"
-                      v-if="scope.row.status === 'unshipped'"
-                    >
-                      <el-icon><Check /></el-icon>
-                      确认自提
-                    </el-button>
-                    <el-button
-                      type="warning"
-                      size="small"
-                      link
-                      @click="handleCancelOrder(scope.row)"
-                      v-if="scope.row.status === 'pending'"
-                    >
-                      <el-icon><Close /></el-icon>
-                      取消
-                    </el-button>
-                    <el-button
-                      type="success"
-                      size="small"
-                      link
-                      @click="handleCompleteOrder(scope.row)"
-                      v-if="scope.row.status === 'shipped'"
-                    >
-                      <el-icon><Select /></el-icon>
-                      确认完成
-                    </el-button>
-                  </div>
-                </template>
-              </el-table-column>
-            </el-table>
-            
-            <!-- 分页 -->
-            <div class="pagination-section">
-              <el-pagination
-                v-model:current-page="currentPage"
-                v-model:page-size="pageSize"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next, jumper"
-                :total="total"
-                @size-change="handleSizeChange"
-                @current-change="handleCurrentChange"
-                background
-              />
-            </div>
-          </div>
-        </el-tab-pane>
+                <el-button
+                  type="success"
+                  size="small"
+                  link
+                  @click="handleShipOrder(scope.row)"
+                  v-if="scope.row.status === 'unshipped'"
+                >
+                  <el-icon><Check /></el-icon>
+                  确认自提
+                </el-button>
+                <el-button
+                  type="warning"
+                  size="small"
+                  link
+                  @click="handleCancelOrder(scope.row)"
+                  v-if="scope.row.status === 'pending'"
+                >
+                  <el-icon><Close /></el-icon>
+                  取消
+                </el-button>
+                <el-button
+                  type="success"
+                  size="small"
+                  link
+                  @click="handleCompleteOrder(scope.row)"
+                  v-if="scope.row.status === 'shipped'"
+                >
+                  <el-icon><Select /></el-icon>
+                  确认完成
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
         
-        <el-tab-pane label="退款记录" name="refunds">
-          <div class="refund-records-section">
-            <div class="refund-records-header">
-              <h3>退款记录管理</h3>
-              <el-button type="primary" @click="handleRefreshRefunds" :icon="Refresh">
-                刷新
-              </el-button>
-            </div>
-            <el-table
-              v-loading="refundsLoading"
-              :data="refundRecords"
-              style="width: 100%"
-              :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold' }"
-              stripe
-            >
-              <el-table-column type="index" label="#" width="60" align="center" />
-              <el-table-column prop="orderNo" label="订单号" min-width="180">
-                <template #default="scope">
-                  <el-tag type="info" effect="plain">{{ scope.row.orderNo }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="userName" label="用户姓名" width="120" />
-              <el-table-column prop="refundReason" label="退款原因" min-width="200" />
-              <el-table-column prop="refundAmount" label="退款金额" width="120" align="right">
-                <template #default="scope">¥{{ scope.row.refundAmount }}</template>
-              </el-table-column>
-              <el-table-column prop="refundTime" label="申请时间" width="180" align="center">
-                <template #default="scope">
-                  {{ formatDate(scope.row.refundTime) }}
-                </template>
-              </el-table-column>
-              <el-table-column prop="refundStatus" label="退款状态" width="120" align="center">
-                <template #default="scope">
-                  <el-tag :type="scope.row.refundStatus === 'completed' ? 'success' : 'warning'">
-                    {{ scope.row.refundStatus === 'completed' ? '已完成' : '处理中' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="180" fixed="right" align="center">
-                <template #default="scope">
-                  <div class="action-buttons">
-                    <el-button
-                      type="primary"
-                      size="small"
-                      link
-                      @click="handleViewOrderRefund(scope.row)"
-                    >
-                      <el-icon><View /></el-icon>
-                      查看详情
-                    </el-button>
-                    <el-button
-                      v-if="scope.row.refundStatus !== 'completed'"
-                      type="success"
-                      size="small"
-                      link
-                      @click="handleConfirmRefundRecord(scope.row)"
-                    >
-                      <el-icon><Check /></el-icon>
-                      确认退款
-                    </el-button>
-                  </div>
-                </template>
-              </el-table-column>
-            </el-table>
-            <div class="pagination-section">
-              <el-pagination
-                v-model:current-page="refundsCurrentPage"
-                v-model:page-size="refundsPageSize"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next, jumper"
-                :total="refundsTotal"
-                @size-change="handleRefundsSizeChange"
-                @current-change="handleRefundsCurrentChange"
-                background
-              />
-            </div>
-          </div>
-        </el-tab-pane>
-      </el-tabs>
+        <!-- 分页 -->
+        <div class="pagination-section">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="total"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+            background
+          />
+        </div>
+      </div>
       
       <!-- 自提确认对话框 -->
       <el-dialog
@@ -385,11 +302,11 @@
                   </el-descriptions-item>
                   <el-descriptions-item label="下单时间">
                     <el-icon><Clock /></el-icon>
-                    {{ formatDate(currentOrder.createdAt) }}
+                    {{ formatDate(currentOrder.createTime) }}
                   </el-descriptions-item>
                   <el-descriptions-item label="更新时间">
                     <el-icon><Timer /></el-icon>
-                    {{ formatDate(currentOrder.updatedAt) }}
+                    {{ formatDate(currentOrder.updateTime) }}
                   </el-descriptions-item>
                 </el-descriptions>
               </el-col>
@@ -551,11 +468,6 @@ const shipDialogVisible = ref(false) // 自提确认对话框可见性
 const shipFormRef = ref<InstanceType<typeof import('element-plus').ElForm> | null>(null) // 自提表单引用
 const detailDialogVisible = ref(false) // 订单详情弹窗可见性
 const currentOrder = ref<Order | null>(null) // 当前查看的订单
-const activeTab = ref('orders') // 激活的标签页
-const refundsCurrentPage = ref(1) // 退款记录当前页码
-const refundsPageSize = ref(20) // 退款记录每页条数
-const refundsTotal = ref(0) // 退款记录总条数
-const refundsLoading = ref(false) // 退款记录加载状态
 
 // 状态映射
 const statusMap: Record<string, string> = {
@@ -624,8 +536,8 @@ interface Order {
     pickupTime: string;
     remarks: string;
   };
-  createdAt: string;
-  updatedAt: string;
+  createTime: string;
+  updateTime: string;
 }
 
 const orderList = ref<Order[]>([])
@@ -670,7 +582,7 @@ const filteredOrders = computed(() => {
     const startDate = new Date(dateRange.value[0])
     const endDate = new Date(dateRange.value[1])
     filtered = filtered.filter(item => {
-      const orderDate = new Date(item.createdAt)
+      const orderDate = new Date(item.createTime)
       return orderDate >= startDate && orderDate <= endDate
     })
   }
@@ -682,28 +594,6 @@ const filteredOrders = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
   const end = start + pageSize.value
   return filtered.slice(start, end)
-})
-
-// 计算属性：退款记录列表
-const refundRecords = computed(() => {
-  // 提取所有包含退款信息的订单
-  let refunds = orderList.value
-    .filter(item => item.refundInfo)
-    .map(item => ({
-      ...item,
-      refundReason: item.refundInfo?.refundReason || '',
-      refundAmount: item.refundInfo?.refundAmount || 0,
-      refundTime: item.refundInfo?.refundTime || '',
-      refundStatus: item.refundInfo?.refundStatus || ''
-    }))
-  
-  // 计算总数
-  refundsTotal.value = refunds.length
-  
-  // 分页
-  const start = (refundsCurrentPage.value - 1) * refundsPageSize.value
-  const end = start + refundsPageSize.value
-  return refunds.slice(start, end)
 })
 
 // 生命周期
@@ -788,34 +678,6 @@ const handleCurrentChange = (current: number) => {
 }
 
 /**
- * 刷新退款记录
- * 功能：刷新退款记录列表
- */
-const handleRefreshRefunds = () => {
-  refundsCurrentPage.value = 1
-  // 重新获取退款记录
-}
-
-/**
- * 退款记录分页大小变化
- * 功能：处理退款记录每页显示条数变化
- * @param {number} size - 新的每页条数
- */
-const handleRefundsSizeChange = (size: number) => {
-  refundsPageSize.value = size
-  refundsCurrentPage.value = 1
-}
-
-/**
- * 退款记录当前页码变化
- * 功能：处理退款记录页码切换
- * @param {number} current - 新的页码
- */
-const handleRefundsCurrentChange = (current: number) => {
-  refundsCurrentPage.value = current
-}
-
-/**
  * 查看订单详情
  * 功能：打开订单详情弹窗
  * @param {Order} order - 订单对象
@@ -833,7 +695,7 @@ const handleViewOrder = (order: Order) => {
  */
 const handleShipOrder = (order: Order) => {
   shipForm.value = {
-    orderNo: order.orderNo,
+    orderNo: order.order_id,
     pickupMethod: 'store',
     pickupLocation: '爱宝贝儿',
     pickupTime: '',
@@ -851,7 +713,7 @@ const handleSubmitShip = async () => {
     shipFormRef.value.validate(async (valid: boolean) => {
       if (valid) {
         try {
-          const order = orderList.value.find(item => item.orderNo === shipForm.value.orderNo)
+          const order = orderList.value.find(item => item.order_id === shipForm.value.orderNo)
           if (order) {
             await axios.put(`/api/admin/orders/${order.id}/ship`, {
               pickupMethod: shipForm.value.pickupMethod,
@@ -885,7 +747,7 @@ const handleCancelOrder = async (order: Order) => {
     type: 'warning'
   }).then(async () => {
     try {
-      await axios.put(`/api/admin/orders/${order.id}/cancel`)
+      await axios.put(`/api/admin/orders/${order.id}/cancel`, null)
       order.status = 'cancelled'
       ElMessage.success('取消成功')
     } catch (error) {
@@ -909,7 +771,7 @@ const handleCompleteOrder = async (order: Order) => {
     type: 'success'
   }).then(async () => {
     try {
-      await axios.put(`/api/admin/orders/${order.id}/complete`)
+      await axios.put(`/api/admin/orders/${order.id}/complete`, null)
       order.status = 'completed'
       ElMessage.success('订单已完成')
     } catch (error) {
@@ -927,34 +789,6 @@ const handleCompleteOrder = async (order: Order) => {
  */
 const handleGoToRefund = () => {
   router.push('/orders/refund')
-}
-
-/**
- * 查看退款订单详情
- * 功能：查看退款订单的详细信息
- * @param {Order} refundRecord - 退款记录对象
- */
-const handleViewOrderRefund = (refundRecord: Order) => {
-  const order = orderList.value.find(item => item.orderNo === refundRecord.orderNo)
-  if (order) {
-    handleViewOrder(order)
-  }
-}
-
-/**
- * 确认退款记录
- * 功能：确认处理退款申请
- * @param {Order} refundRecord - 退款记录对象
- */
-const handleConfirmRefundRecord = (refundRecord: Order) => {
-  const order = orderList.value.find(item => item.orderNo === refundRecord.orderNo)
-  if (order && order.refundInfo) {
-    // 这里可以调用API确认退款
-    // API: PUT /api/orders/{orderId}/refund/confirm
-    order.refundInfo.refundStatus = 'completed'
-    order.status = 'refunded'
-    ElMessage.success('退款确认成功')
-  }
 }
 
 /**
@@ -1408,6 +1242,8 @@ const formatDate = (date: Date | string): string => {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+
+
 
 /* 滚动条样式 */
 .order-detail-content::-webkit-scrollbar {
