@@ -7,13 +7,20 @@
             <h2>预约管理</h2>
             <span class="header-subtitle">共 {{ total }} 个预约订单</span>
           </div>
-          <el-button type="primary" @click="handleRefresh" :icon="Refresh">
-            刷新
-          </el-button>
+          <div class="header-right">
+            <el-radio-group v-model="activeServiceType" @change="handleServiceTypeChange">
+              <el-radio-button label="all">全部</el-radio-button>
+              <el-radio-button label="playground">儿童游乐场</el-radio-button>
+              <el-radio-button label="photo">满月照</el-radio-button>
+              <el-radio-button label="hair">理发</el-radio-button>
+            </el-radio-group>
+            <el-button type="primary" @click="handleRefresh" :icon="Refresh" style="margin-left: 16px;">
+              刷新
+            </el-button>
+          </div>
         </div>
       </template>
       
-      <!-- 搜索和筛选 -->
       <div class="search-filter-section">
         <el-row :gutter="16">
           <el-col :span="6">
@@ -55,7 +62,7 @@
               <el-option label="已取消" value="cancelled" />
             </el-select>
           </el-col>
-          <el-col :span="4">
+          <el-col :span="8">
             <el-button type="info" plain @click="handleResetFilter" :icon="RefreshLeft">
               重置
             </el-button>
@@ -63,7 +70,6 @@
         </el-row>
       </div>
       
-      <!-- 预约列表 -->
       <div class="booking-list-section">
         <el-table
           v-loading="loading"
@@ -145,6 +151,16 @@
                   确认
                 </el-button>
                 <el-button
+                  v-if="scope.row.status === 'confirmed'"
+                  type="success"
+                  size="small"
+                  link
+                  @click="handleCompleteBooking(scope.row)"
+                >
+                  <el-icon><CircleCheck /></el-icon>
+                  完成
+                </el-button>
+                <el-button
                   v-if="scope.row.status === 'pending' || scope.row.status === 'confirmed'"
                   type="danger"
                   size="small"
@@ -159,7 +175,6 @@
           </el-table-column>
         </el-table>
         
-        <!-- 分页 -->
         <div class="pagination-section">
           <el-pagination
             v-model:current-page="currentPage"
@@ -174,7 +189,6 @@
       </div>
     </el-card>
     
-    <!-- 预约详情弹窗 -->
     <el-dialog
       v-model="detailDialogVisible"
       title="预约详情"
@@ -202,6 +216,7 @@
             <el-descriptions-item label="服务信息">
               <div class="service-info">
                 <div class="service-name">{{ currentBooking.serviceName }}</div>
+                <div class="service-type">服务类型：{{ getServiceTypeNameByServiceName(currentBooking.serviceName) }}</div>
                 <div class="service-time">{{ formatDateTime(currentBooking.serviceTime) }}</div>
               </div>
             </el-descriptions-item>
@@ -240,6 +255,7 @@ import {
   Search,
   View,
   Check,
+  CircleCheck,
   Close,
   User,
   Phone,
@@ -247,35 +263,36 @@ import {
   Ticket
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import axios from 'axios'
 
-// 响应式数据
 const searchKeyword = ref('')
 const dateRange = ref([])
 const selectedStatus = ref('all')
+const activeServiceType = ref('all')
 const currentPage = ref(1)
 const pageSize = ref(20)
-const total = ref(15)
 const loading = ref(false)
 const detailDialogVisible = ref(false)
 const currentBooking = ref(null)
-
-// 预约数据（从后端获取）
 const bookingList = ref([])
 
-// 计算属性：过滤后的预约列表
-const filteredBookingList = computed(() => {
+const serviceTypeMapping = {
+  playground: ['儿童游乐场', '游乐场', '儿童乐园'],
+  photo: ['满月照', '摄影', '拍照'],
+  hair: ['理发', '剪发', '美发']
+}
+
+const allFilteredBookingList = computed(() => {
   let filtered = bookingList.value
   
-  // 搜索筛选
   if (searchKeyword.value) {
     const keyword = searchKeyword.value.toLowerCase()
     filtered = filtered.filter(item => 
-      item.memberName.toLowerCase().includes(keyword) ||
-      item.memberPhone.toLowerCase().includes(keyword)
+      (item.memberName && item.memberName.toLowerCase().includes(keyword)) ||
+      (item.memberPhone && item.memberPhone.toLowerCase().includes(keyword))
     )
   }
   
-  // 日期范围筛选
   if (dateRange.value && dateRange.value.length === 2) {
     const startDate = dateRange.value[0]
     const endDate = dateRange.value[1]
@@ -285,15 +302,30 @@ const filteredBookingList = computed(() => {
     })
   }
   
-  // 状态筛选
   if (selectedStatus.value !== 'all') {
     filtered = filtered.filter(item => item.status === selectedStatus.value)
+  }
+  
+  if (activeServiceType.value !== 'all') {
+    const serviceNames = serviceTypeMapping[activeServiceType.value] || []
+    filtered = filtered.filter(item => {
+      const serviceName = item.serviceName || ''
+      return serviceNames.some(name => serviceName.includes(name))
+    })
   }
   
   return filtered
 })
 
-// 获取状态类型
+const filteredBookingList = computed(() => {
+  const list = allFilteredBookingList.value
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return list.slice(start, end)
+})
+
+const total = computed(() => allFilteredBookingList.value.length)
+
 const getStatusType = (status) => {
   const statusMap = {
     'pending': 'warning',
@@ -304,7 +336,6 @@ const getStatusType = (status) => {
   return statusMap[status] || 'info'
 }
 
-// 获取状态名称
 const getStatusName = (status) => {
   const statusNameMap = {
     'pending': '待确认',
@@ -315,85 +346,157 @@ const getStatusName = (status) => {
   return statusNameMap[status] || status
 }
 
-// 格式化日期时间
+const getServiceTypeName = (serviceType) => {
+  const serviceTypeNameMap = {
+    'playground': '儿童游乐场',
+    'photo': '满月照',
+    'hair': '理发'
+  }
+  return serviceTypeNameMap[serviceType] || serviceType
+}
+
+const getServiceTypeNameByServiceName = (serviceName) => {
+  if (!serviceName) return '未知'
+  
+  for (const [type, names] of Object.entries(serviceTypeMapping)) {
+    if (names.some(name => serviceName.includes(name))) {
+      return getServiceTypeName(type)
+    }
+  }
+  return serviceName
+}
+
 const formatDateTime = (date) => {
   if (!date) return ''
-  const d = new Date(date)
+  
+  let d
+  if (typeof date === 'string' && date.includes('CST')) {
+    const datePart = date.split(' ').slice(0, 5).join(' ')
+    d = new Date(datePart)
+  } else {
+    d = new Date(date)
+  }
+  
+  if (isNaN(d.getTime())) {
+    return date
+  }
+  
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-// 刷新数据
-const handleRefresh = () => {
-  // 这里可以调用API获取数据
+const formatDateStr = (date) => {
+  if (!date) return ''
+  const d = new Date(date)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const handleRefresh = async () => {
+  await handleSearch()
   ElMessage.success('数据已刷新')
 }
 
-// 搜索
-const handleSearch = () => {
-  currentPage.value = 1
-  // 这里可以调用API获取数据
-}
-
-// 重置筛选
 const handleResetFilter = () => {
   searchKeyword.value = ''
   dateRange.value = []
   selectedStatus.value = 'all'
+  activeServiceType.value = 'all'
   currentPage.value = 1
   handleSearch()
 }
 
-// 分页大小变化
+const handleServiceTypeChange = () => {
+  currentPage.value = 1
+}
+
+const handleSearch = async () => {
+  loading.value = true
+  currentPage.value = 1
+  try {
+    const params = {
+      page: 1,
+      pageSize: 9999
+    }
+    
+    const response = await axios.get('/api/admin/bookings/list', { params })
+    if (response.data && response.data.data) {
+      bookingList.value = response.data.data.list || []
+    } else {
+      bookingList.value = []
+    }
+  } catch (error) {
+    ElMessage.error('获取预约列表失败')
+    console.error('获取预约列表失败:', error)
+    bookingList.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleSizeChange = (size) => {
   pageSize.value = size
   currentPage.value = 1
 }
 
-// 当前页码变化
 const handleCurrentChange = (current) => {
   currentPage.value = current
 }
 
-// 查看预约详情
 const handleViewBooking = (booking) => {
   currentBooking.value = booking
   detailDialogVisible.value = true
 }
 
-// 确认预约
 const handleConfirmBooking = (booking) => {
   ElMessageBox.confirm('确定要确认该预约吗？', '确认', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'success'
-  }).then(() => {
-    // 这里可以调用API更新状态
-    booking.status = 'confirmed'
-    ElMessage.success('预约确认成功')
+  }).then(async () => {
+    try {
+      await axios.put(`/api/admin/bookings/${booking.id}/confirm`)
+      booking.status = 'confirmed'
+      ElMessage.success('预约确认成功')
+    } catch (error) {
+      ElMessage.error('预约确认失败')
+    }
   }).catch(() => {
-    // 取消操作
   })
 }
 
-// 取消预约
 const handleCancelBooking = (booking) => {
   ElMessageBox.confirm('确定要取消该预约吗？', '确认', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    // 这里可以调用API更新状态
-    booking.status = 'cancelled'
-    ElMessage.success('预约取消成功')
-  }).catch(() => {
-    // 取消操作
-  })
+  }).then(async () => {
+    try {
+      await axios.put(`/api/admin/bookings/${booking.id}/cancel`)
+      booking.status = 'cancelled'
+      ElMessage.success('预约取消成功')
+    } catch (error) {
+      ElMessage.error('预约取消失败')
+    }
+  }).catch(() => {})
 }
 
-// 生命周期
-onMounted(() => {
-  // 初始化数据
-  console.log('预约管理初始化')
+function handleCompleteBooking(booking) {
+  ElMessageBox.confirm('确定要标记该预约为已完成吗？', '确认', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'success'
+  }).then(async () => {
+    try {
+      await axios.put(`/api/admin/bookings/${booking.id}/complete`)
+      booking.status = 'completed'
+      ElMessage.success('预约已完成')
+    } catch (error) {
+      ElMessage.error('操作失败')
+    }
+  }).catch(() => {})
+}
+
+onMounted(async () => {
+  await handleSearch()
 })
 </script>
 
@@ -415,6 +518,17 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 0;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+}
+
+.service-type {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
 }
 
 .header-left {
@@ -576,7 +690,6 @@ onMounted(() => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
-/* 预约详情弹窗样式 */
 .booking-detail-content {
   max-height: 500px;
   overflow-y: auto;
@@ -640,7 +753,6 @@ onMounted(() => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-/* 滚动条样式 */
 .booking-detail-content::-webkit-scrollbar {
   width: 6px;
 }
@@ -661,7 +773,6 @@ onMounted(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-/* 响应式设计 */
 @media (max-width: 1200px) {
   .service-booking-container {
     padding: 16px;

@@ -255,7 +255,7 @@
           <el-table-column prop="status" label="订单状态" width="120">
             <template #default="scope">
               <el-tag :type="getStatusType(scope.row.status)">
-                {{ scope.row.status }}
+                {{ getStatusText(scope.row.status) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -296,6 +296,7 @@ import {
   User
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import axios from 'axios'
 
 // 响应式数据
 const userName = ref('管理员')
@@ -303,98 +304,10 @@ const chartRange = ref('7d')
 const activeNames = ref([])
 
 // 统计数据
-const stats = ref({
-  sales: 12800,
-  salesGrowth: 12.5,
-  orders: 86,
-  orderGrowth: 8.2,
-  newMembers: 12,
-  memberGrowth: 5.3,
-  bookings: 8,
-  bookingDecline: 2.1,
-  totalProducts: 256,
-  productGrowth: 15.8,
-  seckillProducts: 12,
-  seckillGrowth: 25.0,
-  lowStockProducts: 8,
-  lowStockGrowth: 12.5,
-  pendingOrders: 15,
-  pendingOrdersChange: 5.2,
-  completedOrders: 71,
-  completedOrdersChange: 10.5,
-  refundOrders: 3,
-  refundOrdersChange: -2.1,
-  totalMembers: 1250,
-  membersGrowth: 8.5,
-  activeMembers: 890,
-  activeMembersChange: 12.3,
-  vipMembers: 320,
-  vipMembersChange: 15.8,
-  totalPoints: 56800,
-  pointsGrowth: 20.5,
-  totalServices: 15,
-  servicesGrowth: 10.5,
-  pendingBookings: 12,
-  pendingBookingsChange: 8.2,
-  completedBookings: 65,
-  completedBookingsChange: 15.3,
-  serviceEvaluations: 45,
-  serviceEvaluationsChange: 20.8,
-  averageEvaluationScore: 4.8
-})
+const stats = ref({})
 
 // 最近订单数据
-const recentOrders = ref([
-  {
-    orderId: '20260130001',
-    customerName: '张三',
-    totalPrice: 299,
-    status: '待付款',
-    createTime: '2026-01-30 14:30:00'
-  },
-  {
-    orderId: '20260130002',
-    customerName: '李四',
-    totalPrice: 599,
-    status: '已付款',
-    createTime: '2026-01-30 14:25:00'
-  },
-  {
-    orderId: '20260130003',
-    customerName: '王五',
-    totalPrice: 199,
-    status: '已发货',
-    createTime: '2026-01-30 14:20:00'
-  },
-  {
-    orderId: '20260130004',
-    customerName: '赵六',
-    totalPrice: 899,
-    status: '已完成',
-    createTime: '2026-01-30 14:15:00'
-  },
-  {
-    orderId: '20260130005',
-    customerName: '钱七',
-    totalPrice: 399,
-    status: '已取消',
-    createTime: '2026-01-30 14:10:00'
-  },
-  {
-    orderId: '20260130006',
-    customerName: '孙八',
-    totalPrice: 699,
-    status: '退款中',
-    createTime: '2026-01-30 14:05:00'
-  },
-  {
-    orderId: '20260130007',
-    customerName: '周九',
-    totalPrice: 499,
-    status: '已退款',
-    createTime: '2026-01-30 14:00:00'
-  }
-])
+const recentOrders = ref([])
 
 // 计算属性 - 缓存日期计算结果
 const currentDate = ref('')
@@ -418,17 +331,21 @@ onMounted(() => {
 
 // 方法
 const statusMap = {
-  '待付款': 'warning',
-  '已付款': 'primary',
-  '已发货': 'info',
-  '已完成': 'success',
-  '已取消': 'danger',
-  '退款中': 'warning',
-  '已退款': 'danger'
+  'pending': { text: '待付款', type: 'warning' },
+  'unshipped': { text: '已付款', type: 'primary' },
+  'shipped': { text: '已发货', type: 'info' },
+  'completed': { text: '已完成', type: 'success' },
+  'cancelled': { text: '已取消', type: 'danger' },
+  'refunding': { text: '退款中', type: 'warning' },
+  'refunded': { text: '已退款', type: 'danger' }
+}
+
+const getStatusText = (status) => {
+  return statusMap[status]?.text || status
 }
 
 const getStatusType = (status) => {
-  return statusMap[status] || 'default'
+  return statusMap[status]?.type || 'default'
 }
 
 // 订单操作方法
@@ -440,7 +357,33 @@ const handleProcessOrder = (order) => {
   ElMessage.info(`处理订单：${order.orderId}`)
 }
 
-// 生命周期 - 已在上面定义
+// 数据获取函数
+const fetchDashboardData = async () => {
+  try {
+    const response = await axios.get('/api/admin/dashboard/statistics')
+    if (response.data.code === 200) {
+      // 更新统计数据
+      if (response.data.data.stats) {
+        stats.value = { ...stats.value, ...response.data.data.stats }
+      }
+      // 更新最近订单数据
+      if (response.data.data.recentOrders) {
+        recentOrders.value = response.data.data.recentOrders
+      }
+    }
+  } catch (error) {
+    console.error('获取仪表盘数据失败:', error)
+    ElMessage.error('获取仪表盘数据失败')
+  }
+}
+
+// 生命周期
+onMounted(async () => {
+  initDate()
+  // 获取真实数据
+  await fetchDashboardData()
+  console.log('仪表盘初始化')
+})
 </script>
 
 <style scoped>

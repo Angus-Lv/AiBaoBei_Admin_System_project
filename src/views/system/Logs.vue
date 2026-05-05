@@ -44,7 +44,6 @@
               <el-option label="订单管理" value="order" />
               <el-option label="会员管理" value="member" />
               <el-option label="服务管理" value="service" />
-              <el-option label="营销管理" value="marketing" />
               <el-option label="系统设置" value="system" />
             </el-select>
           </el-col>
@@ -164,14 +163,6 @@ const logList = ref([
   {
     id: 6,
     user: 'admin',
-    type: 'marketing',
-    content: '创建秒杀活动：儿童羽绒服秒杀',
-    ip: '192.168.1.1',
-    time: '2024-01-15 11:30:00'
-  },
-  {
-    id: 7,
-    user: 'admin',
     type: 'system',
     content: '修改系统设置：网站标题',
     ip: '192.168.1.1',
@@ -209,7 +200,6 @@ const getTypeTag = (type) => {
     order: 'success',
     member: 'warning',
     service: 'danger',
-    marketing: 'purple',
     system: 'blue'
   }
   return tagMap[type] || 'info'

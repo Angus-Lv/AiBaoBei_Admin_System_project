@@ -59,16 +59,7 @@
             <span>服务管理</span>
           </template>
           <el-menu-item index="service-list">服务列表</el-menu-item>
-          <el-menu-item index="service-type">服务类型</el-menu-item>
           <el-menu-item index="service-booking">预约管理</el-menu-item>
-        </el-sub-menu>
-
-        <el-sub-menu index="marketing">
-          <template #title>
-            <el-icon><Present /></el-icon>
-            <span>营销管理</span>
-          </template>
-          <el-menu-item index="points-gifts">积分礼品</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="members">
@@ -78,9 +69,9 @@
           </template>
           <el-menu-item index="member-list">会员列表</el-menu-item>
           <el-menu-item index="member-recharge">充值管理</el-menu-item>
-          <el-menu-item index="member-signin">签到管理</el-menu-item>
           <el-menu-item index="member-point">积分管理</el-menu-item>
           <el-menu-item index="member-exchange">积分兑换</el-menu-item>
+          <el-menu-item index="member-level">等级配置</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="system">
@@ -185,14 +176,12 @@ const currentTitle = computed(() => {
     '/orders/refund': '退款管理',
     '/orders/statistics': '订单统计',
     '/services/list': '服务列表',
-    '/services/type': '服务类型',
     '/services/booking': '预约管理',
-    '/marketing/points-gifts': '积分礼品',
     '/members/list': '会员列表',
     '/members/recharge': '充值管理',
-    '/members/signin': '签到管理',
     '/members/point': '积分管理',
     '/members/point-exchange': '积分兑换',
+    '/members/level-config': '等级配置',
     '/system/user-management': '用户管理',
     '/system/user-setting': '用户设置',
     '/system/basic-setting': '基本设置',
@@ -223,14 +212,12 @@ watch(() => route.path, (newPath) => {
     '/orders/refund': 'order-refund',
     '/orders/statistics': 'order-stats',
     '/services/list': 'service-list',
-    '/services/type': 'service-type',
     '/services/booking': 'service-booking',
-    '/marketing/points-gifts': 'points-gifts',
     '/members/list': 'member-list',
     '/members/recharge': 'member-recharge',
-    '/members/signin': 'member-signin',
     '/members/point': 'member-point',
     '/members/point-exchange': 'member-exchange',
+    '/members/level-config': 'member-level',
     '/system/user-management': 'user-management',
     '/system/user-setting': 'user-setting',
     '/system/basic-setting': 'basic-setting',
@@ -259,14 +246,12 @@ const handleMenuSelect = (key, keyPath) => {
     'order-refund': '/orders/refund',
     'order-stats': '/orders/statistics',
     'service-list': '/services/list',
-    'service-type': '/services/type',
     'service-booking': '/services/booking',
-    'points-gifts': '/marketing/points-gifts',
     'member-list': '/members/list',
     'member-recharge': '/members/recharge',
-    'member-signin': '/members/signin',
     'member-point': '/members/point',
     'member-exchange': '/members/point-exchange',
+    'member-level': '/members/level-config',
     'user-management': '/system/user-management',
     'user-setting': '/system/user-setting',
     'basic-setting': '/system/basic-setting',

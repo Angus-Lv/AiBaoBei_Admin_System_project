@@ -43,11 +43,12 @@
           <div class="stat-content">
             <div class="stat-label">总订单数</div>
             <div class="stat-value">{{ statistics.totalOrders }}</div>
-            <div class="stat-trend" :class="{ up: statistics.orderTrend >= 0, down: statistics.orderTrend < 0 }">
-              <el-icon v-if="statistics.orderTrend >= 0"><Top /></el-icon>
+            <div v-if="getTrendValue(statistics.orderTrend) !== null" class="stat-trend" :class="{ up: getTrendValue(statistics.orderTrend) >= 0, down: getTrendValue(statistics.orderTrend) < 0 }">
+              <el-icon v-if="getTrendValue(statistics.orderTrend) >= 0"><Top /></el-icon>
               <el-icon v-else><Bottom /></el-icon>
-              {{ Math.abs(statistics.orderTrend) }}%
+              {{ Math.abs(getTrendValue(statistics.orderTrend)) }}%
             </div>
+            <div v-else class="stat-trend">--</div>
           </div>
         </div>
         
@@ -58,11 +59,12 @@
           <div class="stat-content">
             <div class="stat-label">总销售额</div>
             <div class="stat-value">¥{{ statistics.totalAmount }}</div>
-            <div class="stat-trend" :class="{ up: statistics.amountTrend >= 0, down: statistics.amountTrend < 0 }">
-              <el-icon v-if="statistics.amountTrend >= 0"><Top /></el-icon>
+            <div v-if="getTrendValue(statistics.amountTrend) !== null" class="stat-trend" :class="{ up: getTrendValue(statistics.amountTrend) >= 0, down: getTrendValue(statistics.amountTrend) < 0 }">
+              <el-icon v-if="getTrendValue(statistics.amountTrend) >= 0"><Top /></el-icon>
               <el-icon v-else><Bottom /></el-icon>
-              {{ Math.abs(statistics.amountTrend) }}%
+              {{ Math.abs(getTrendValue(statistics.amountTrend)) }}%
             </div>
+            <div v-else class="stat-trend">--</div>
           </div>
         </div>
         
@@ -256,8 +258,8 @@ const statistics = ref({
   totalAmount: 0,
   completedOrders: 0,
   refundOrders: 0,
-  orderTrend: [],
-  amountTrend: [],
+  orderTrend: 0,
+  amountTrend: 0,
   completionRate: 0,
   refundRate: 0
 })
@@ -322,6 +324,11 @@ onBeforeUnmount(() => {
  * 功能：当时间范围改变时更新统计数据和图表
  */
 const handleTimeRangeChange = async () => {
+  if (timeRange.value === 'custom') {
+    if (!customDateRange.value || customDateRange.value.length < 2) {
+      return
+    }
+  }
   await updateStatistics()
   updateCharts()
 }
@@ -362,19 +369,28 @@ const handleViewAllOrders = () => {
 const updateStatistics = async () => {
   loading.value = true
   try {
-    // 获取订单统计数据
-    const statisticsResponse = await axios.get('/api/admin/orders/statistics')
+    // 构建时间范围参数
+    const params = {
+      timeRange: timeRange.value
+    }
+    
+    // 如果是自定义时间范围，添加日期参数
+    if (timeRange.value === 'custom' && customDateRange.value && customDateRange.value.length === 2) {
+      // 将Date对象转换为YYYY-MM-DD格式的字符串
+      const startDate = customDateRange.value[0]
+      const endDate = customDateRange.value[1]
+      params.startDate = formatDateStr(startDate)
+      params.endDate = formatDateStr(endDate)
+    }
+    
+    // 获取订单统计数据（根据时间范围）
+    const statisticsResponse = await axios.get('/api/admin/orders/statistics', { params })
     const statisticsData = statisticsResponse.data.data
     
-    // 计算完成率和退款率
-    const completionRate = statisticsData.totalOrders > 0 
-      ? (statisticsData.completedOrders / statisticsData.totalOrders) * 100 
-      : 0
-    const refundRate = statisticsData.totalOrders > 0 
-      ? (statisticsData.refundOrders / statisticsData.totalOrders) * 100 
-      : 0
+    // 调试日志：检查后端返回的数据
+    console.log('订单统计数据:', statisticsData)
     
-    // 更新统计数据
+    // 更新统计数据（直接使用后端返回的计算结果）
     statistics.value = {
       ...statistics.value,
       totalOrders: statisticsData.totalOrders || 0,
@@ -383,17 +399,25 @@ const updateStatistics = async () => {
       refundOrders: statisticsData.refundOrders || 0,
       amountTrend: statisticsData.amountTrend || [],
       orderTrend: statisticsData.orderTrend || [],
-      completionRate: completionRate,
-      refundRate: refundRate
+      completionRate: statisticsData.completionRate || 0,
+      refundRate: statisticsData.refundRate || 0
     }
     
-    // 获取订单状态分布
-    const statusDistributionResponse = await axios.get('/api/admin/orders/status-distribution')
-    statusDistribution.value = statusDistributionResponse.data.data || []
+    // 获取订单状态分布（根据时间范围）
+    if (statisticsData.orderStatusDistribution) {
+      statusDistribution.value = statisticsData.orderStatusDistribution
+    } else {
+      const statusDistributionResponse = await axios.get('/api/admin/orders/status-distribution', { params })
+      statusDistribution.value = statusDistributionResponse.data.data || []
+    }
     
     // 获取最近订单数据
-    const salesResponse = await axios.get('/api/admin/statistics/sales')
-    recentOrders.value = salesResponse.data.data.recentOrders || []
+    if (statisticsData.recentOrders) {
+      recentOrders.value = statisticsData.recentOrders
+    } else {
+      const salesResponse = await axios.get('/api/admin/statistics/sales', { params })
+      recentOrders.value = salesResponse.data.data.recentOrders || []
+    }
   } catch (error) {
     ElMessage.error('获取统计数据失败')
     console.error('获取统计数据失败:', error)
@@ -623,6 +647,39 @@ const formatDate = (date) => {
   if (!date) return ''
   const d = new Date(date)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * 格式化日期为YYYY-MM-DD格式
+ * 功能：将Date对象转换为YYYY-MM-DD格式的字符串
+ * @param {Date} date - Date对象
+ * @returns {string} YYYY-MM-DD格式的日期字符串
+ */
+const formatDateStr = (date) => {
+  if (!date) return ''
+  const d = new Date(date)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * 获取趋势值
+ * 功能：处理趋势数据，支持数字和数组两种格式
+ * @param {number|number[]} trend - 趋势数据（单个数字或每日数据数组）
+ * @returns {number|null} 趋势百分比，无效时返回null
+ */
+const getTrendValue = (trend) => {
+  if (!trend) return null
+  if (Array.isArray(trend)) {
+    if (trend.length === 0) return null
+    const validValues = trend.filter(v => typeof v === 'number' && isFinite(v))
+    if (validValues.length === 0) return null
+    const sum = validValues.reduce((a, b) => a + b, 0)
+    return sum / validValues.length
+  }
+  if (typeof trend === 'number' && isFinite(trend)) {
+    return trend
+  }
+  return null
 }
 </script>
 

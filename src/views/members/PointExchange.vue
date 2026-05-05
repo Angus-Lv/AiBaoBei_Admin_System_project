@@ -451,7 +451,7 @@ const todayExchangeCount = ref(0)
 // 获取统计数据
 const getStats = async () => {
   try {
-    const response = await axios.get('/api/admin/point-exchange/stats')
+    const response = await axios.get('/api/admin/points-exchanges/stats')
     totalExchangeCount.value = response.data.data.totalExchangeCount
     totalPointsConsumed.value = response.data.data.totalPointsConsumed
     totalGifts.value = response.data.data.totalGifts
@@ -464,7 +464,7 @@ const getStats = async () => {
 // 获取礼品列表
 const getGifts = async () => {
   try {
-    const response = await axios.get('/api/admin/gifts')
+    const response = await axios.get('/api/admin/points-products')
     gifts.value = response.data.data
   } catch (error) {
     console.error('获取礼品列表失败:', error)
@@ -519,7 +519,7 @@ const handleSearch = async () => {
       params.endDate = dateRange.value[1]
     }
     
-    const response = await axios.get('/api/admin/point-exchange/records', { params })
+    const response = await axios.get('/api/admin/points-exchanges', { params })
     exchangeRecords.value = response.data.data.list
     total.value = response.data.data.total
   } catch (error) {
@@ -557,7 +557,7 @@ const handleCompleteExchange = (exchange: typeof exchangeRecords.value[0]) => {
     }
   ).then(async () => {
     try {
-      await axios.put(`/api/admin/point-exchange/records/${exchange.id}/complete`)
+      await axios.put(`/api/admin/points-exchanges/${exchange.id}/complete`)
       const index = exchangeRecords.value.findIndex(e => e.id === exchange.id)
       if (index !== -1) {
         const exchangeToUpdate = exchangeRecords.value[index]
@@ -625,7 +625,7 @@ const handleDeleteGift = async (giftId: string) => {
     }
   ).then(async () => {
     try {
-      await axios.delete(`/api/admin/gifts/${giftId}`)
+      await axios.delete(`/api/admin/points-products/${giftId}`)
       gifts.value = gifts.value.filter(gift => gift.id !== giftId)
       await getGifts() // 重新获取礼品列表
       await getStats() // 更新统计数据
@@ -658,7 +658,7 @@ const handleToggleGiftStatus = async (gift: typeof gifts.value[0]) => {
     }
   ).then(async () => {
     try {
-      await axios.put(`/api/admin/gifts/${gift.id}`, {
+      await axios.put(`/api/admin/points-products/${gift.id}`, {
         status: newStatus
       })
       const index = gifts.value.findIndex(g => g.id === gift.id)
@@ -688,7 +688,7 @@ const handleSaveGift = async () => {
   try {
     if (isEditMode.value) {
       // 编辑礼品
-      const response = await axios.put(`/api/admin/gifts/${currentGift.value.id}`, giftForm.value)
+      const response = await axios.put(`/api/admin/points-products/${currentGift.value.id}`, giftForm.value)
       const index = gifts.value.findIndex(g => g.id === currentGift.value.id)
       if (index !== -1) {
         gifts.value[index] = {
@@ -698,7 +698,7 @@ const handleSaveGift = async () => {
       }
     } else {
       // 添加礼品
-      const response = await axios.post('/api/admin/gifts', giftForm.value)
+      const response = await axios.post('/api/admin/points-products', giftForm.value)
       gifts.value.push(response.data.data)
     }
     giftDialogVisible.value = false

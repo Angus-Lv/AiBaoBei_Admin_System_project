@@ -1,12 +1,10 @@
 <template>
   <div class="member-list-container">
-    <!-- 页面标题 -->
     <div class="page-header">
       <h2>会员列表</h2>
-      <p>管理系统中的所有会员，包括查看详情、编辑信息、禁用/启用会员等操作</p>
+      <p>管理系统中的所有会员，包括查看详情、编辑信息、禁用/启用会员、晋级历史等操作</p>
     </div>
 
-    <!-- 统计卡片 -->
     <div class="stats-cards">
       <el-card class="stat-card">
         <div class="stat-content">
@@ -38,7 +36,6 @@
       </el-card>
     </div>
 
-    <!-- 工具栏 -->
     <div class="toolbar">
       <div class="search-box">
         <el-input
@@ -74,7 +71,6 @@
       </div>
     </div>
 
-    <!-- 会员表格 -->
     <div class="member-table">
       <el-table
         v-loading="loading"
@@ -84,10 +80,10 @@
         stripe
         highlight-current-row
       >
-        <el-table-column prop="id" label="会员ID" width="100" />
-        <el-table-column prop="username" label="用户名" min-width="120" />
-        <el-table-column prop="nickname" label="昵称" min-width="120" />
-        <el-table-column prop="phone" label="手机号" min-width="130" />
+        <el-table-column prop="id" label="会员ID" width="80" />
+        <el-table-column prop="username" label="用户名" min-width="100" />
+        <el-table-column prop="nickname" label="昵称" min-width="100" />
+        <el-table-column prop="phone" label="手机号" min-width="120" />
         <el-table-column label="会员等级" min-width="100">
           <template #default="scope">
             <el-tag :type="getVipLevelType(scope.row.vipLevel)" effect="dark">
@@ -96,24 +92,29 @@
           </template>
         </el-table-column>
         <el-table-column prop="points" label="积分" width="80" />
-        <el-table-column prop="balance" label="余额" width="100">
+        <el-table-column label="累计消费" width="110">
           <template #default="scope">
-            ¥{{ scope.row.balance.toFixed(2) }}
+            ¥{{ (scope.row.totalConsumption || 0).toFixed(2) }}
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="balance" label="余额" width="100">
+          <template #default="scope">
+            ¥{{ (scope.row.balance || 0).toFixed(2) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="80">
           <template #default="scope">
             <el-tag :type="scope.row.status === 'active' ? 'success' : 'danger'">
               {{ scope.row.status === 'active' ? '活跃' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="注册时间" min-width="180">
+        <el-table-column prop="createdAt" label="注册时间" min-width="160">
           <template #default="scope">
-            {{ formatDate(scope.row.createTime) }}
+            {{ formatDate(scope.row.createdAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="240" fixed="right">
           <template #default="scope">
             <el-button type="primary" size="small" @click="handleViewMember(scope.row)">
               <el-icon><View /></el-icon>
@@ -123,12 +124,16 @@
               <el-icon><Edit /></el-icon>
               编辑
             </el-button>
+            <el-button type="success" size="small" @click="handleUpgradeMember(scope.row)">
+              <el-icon><Top /></el-icon>
+              晋级
+            </el-button>
             <el-button
               :type="scope.row.status === 'active' ? 'danger' : 'success'"
               size="small"
               @click="handleToggleStatus(scope.row)"
             >
-              <el-icon>{{ scope.row.status === 'active' ? 'Close' : 'Check' }}</el-icon>
+              <el-icon><component :is="scope.row.status === 'active' ? 'Close' : 'Check'" /></el-icon>
               {{ scope.row.status === 'active' ? '禁用' : '启用' }}
             </el-button>
           </template>
@@ -136,7 +141,6 @@
       </el-table>
     </div>
 
-    <!-- 分页 -->
     <div class="pagination">
       <el-pagination
         v-model:current-page="currentPage"
@@ -149,40 +153,99 @@
       />
     </div>
 
-    <!-- 会员详情弹窗 -->
     <el-dialog
       v-model="memberDetailVisible"
       title="会员详情"
-      width="800px"
+      width="900px"
     >
-      <div class="member-detail">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="会员ID">{{ currentMember.id }}</el-descriptions-item>
-          <el-descriptions-item label="用户名">{{ currentMember.username }}</el-descriptions-item>
-          <el-descriptions-item label="昵称">{{ currentMember.nickname }}</el-descriptions-item>
-          <el-descriptions-item label="手机号">{{ currentMember.phone }}</el-descriptions-item>
-          <el-descriptions-item label="会员等级">
-            <el-tag :type="getVipLevelType(currentMember.vipLevel)" effect="dark">
-              {{ currentMember.vipLevel || '普通会员' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="积分">{{ currentMember.points }}</el-descriptions-item>
-          <el-descriptions-item label="余额">¥{{ currentMember.balance.toFixed(2) }}</el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="currentMember.status === 'active' ? 'success' : 'danger'">
-              {{ currentMember.status === 'active' ? '活跃' : '禁用' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="注册时间">{{ formatDate(currentMember.createTime) }}</el-descriptions-item>
-          <el-descriptions-item label="最后登录">{{ formatDate(currentMember.lastLoginTime) }}</el-descriptions-item>
-          <el-descriptions-item label="头像" span="2">
-            <el-avatar :size="100" :src="currentMember.avatar || 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=user%20avatar%20icon%20simple%20design&image_size=square'" />
-          </el-descriptions-item>
-        </el-descriptions>
-      </div>
+      <el-tabs v-model="detailActiveTab">
+        <el-tab-pane label="基本信息" name="info">
+          <div class="member-detail">
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="会员ID">{{ currentMember.id }}</el-descriptions-item>
+              <el-descriptions-item label="用户名">{{ currentMember.username }}</el-descriptions-item>
+              <el-descriptions-item label="昵称">{{ currentMember.nickname }}</el-descriptions-item>
+              <el-descriptions-item label="手机号">{{ currentMember.phone }}</el-descriptions-item>
+              <el-descriptions-item label="会员等级">
+                <el-tag :type="getVipLevelType(currentMember.vipLevel)" effect="dark">
+                  {{ currentMember.vipLevel || '普通会员' }}
+                </el-tag>
+              </el-descriptions-item>
+              <el-descriptions-item label="下一等级">
+                {{ currentMember.nextLevel || '最高等级' }}
+              </el-descriptions-item>
+              <el-descriptions-item label="积分">{{ currentMember.points }}</el-descriptions-item>
+              <el-descriptions-item label="累计消费">¥{{ (currentMember.totalConsumption || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="余额">¥{{ (currentMember.balance || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="状态">
+                <el-tag :type="currentMember.status === 'active' ? 'success' : 'danger'">
+                  {{ currentMember.status === 'active' ? '活跃' : '禁用' }}
+                </el-tag>
+              </el-descriptions-item>
+              <el-descriptions-item label="注册时间">{{ formatDate(currentMember.createdAt || currentMember.createTime) }}</el-descriptions-item>
+              <el-descriptions-item label="上次升级">{{ formatDate(currentMember.levelUpTime) }}</el-descriptions-item>
+              <el-descriptions-item label="头像" span="2">
+                <el-avatar :size="100" :src="currentMember.avatar || 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=user%20avatar%20icon%20simple%20design&image_size=square'" />
+              </el-descriptions-item>
+            </el-descriptions>
+
+            <div v-if="levelProgress && levelProgress.currentProgress > 0" class="level-progress-section">
+              <h4>等级晋升进度</h4>
+              <div class="progress-bar-wrapper">
+                <div class="progress-header">
+                  <span>{{ currentMember.vipLevel || '普通会员' }}</span>
+                  <span>→</span>
+                  <span>{{ levelProgress.nextLevel?.levelName || '最高等级' }}</span>
+                </div>
+                <el-progress
+                  :percentage="Math.min(levelProgress.currentProgress || 0, 100)"
+                  :color="progressColor"
+                  :stroke-width="20"
+                >
+                  <span class="progress-text">{{ (levelProgress.currentProgress || 0).toFixed(1) }}%</span>
+                </el-progress>
+                <div class="progress-detail">
+                  <span>消费进度：{{ (levelProgress.consumptionProgress || 0).toFixed(1) }}%（还需 ¥{{ (levelProgress.needConsumption || 0).toFixed(2) }}）</span>
+                  <span>积分进度：{{ (levelProgress.pointsProgress || 0).toFixed(1) }}%（还需 {{ levelProgress.needPoints || 0 }} 分）</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="晋级历史" name="history">
+          <el-table
+            v-loading="historyLoading"
+            :data="levelUpHistory"
+            style="width: 100%"
+            border
+            stripe
+          >
+            <el-table-column label="序号" width="60" type="index" />
+            <el-table-column prop="fromLevel" label="原等级" width="120" />
+            <el-table-column prop="toLevel" label="新等级" width="120">
+              <template #default="scope">
+                <el-tag :type="getVipLevelType(scope.row.toLevel)" effect="dark">
+                  {{ scope.row.toLevel }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="触发方式" width="120">
+              <template #default="scope">
+                {{ getTriggerTypeDesc(scope.row.triggerType) }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="createdAt" label="晋级时间" min-width="160">
+              <template #default="scope">
+                {{ formatDate(scope.row.createdAt) }}
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="!historyLoading && levelUpHistory.length === 0" description="暂无晋级记录" />
+        </el-tab-pane>
+      </el-tabs>
     </el-dialog>
 
-    <!-- 编辑会员弹窗 -->
     <el-dialog
       v-model="memberEditVisible"
       title="编辑会员"
@@ -240,11 +303,12 @@ import {
   Plus,
   Trophy,
   View,
-  Edit
+  Edit,
+  Top,
+  Close
 } from '@element-plus/icons-vue'
 import axios from 'axios'
 
-// 响应式数据
 const searchQuery = ref('')
 const filterStatus = ref('')
 const filterVip = ref('')
@@ -253,9 +317,10 @@ const pageSize = ref(10)
 const memberDetailVisible = ref(false)
 const memberEditVisible = ref(false)
 const loading = ref(false)
+const historyLoading = ref(false)
 const total = ref(0)
+const detailActiveTab = ref('info')
 
-// 会员统计数据
 const memberStats = ref({
   total: 0,
   active: 0,
@@ -263,22 +328,24 @@ const memberStats = ref({
   vip: 0
 })
 
-// 当前查看/编辑的会员
 const currentMember = ref({
   id: '',
   username: '',
   nickname: '',
   phone: '',
   vipLevel: '',
+  nextLevel: '',
   points: 0,
+  totalConsumption: 0,
   balance: 0,
   status: 'active',
   createTime: '',
+  createdAt: '',
   lastLoginTime: '',
+  levelUpTime: '',
   avatar: ''
 })
 
-// 编辑表单
 const editForm = ref({
   username: '',
   nickname: '',
@@ -289,50 +356,62 @@ const editForm = ref({
   status: 'active'
 })
 
-// 会员数据
 const members = ref<Array<{
-  id: string;
-  username: string;
-  nickname: string;
-  phone: string;
-  vipLevel: string;
-  points: number;
-  balance: number;
-  status: string;
-  createTime: string;
-  lastLoginTime: string;
-  avatar: string;
+  id: string
+  username: string
+  nickname: string
+  phone: string
+  vipLevel: string
+  nextLevel: string
+  points: number
+  totalConsumption: number
+  balance: number
+  status: string
+  createTime: string
+  createdAt: string
+  lastLoginTime: string
+  levelUpTime: string
+  avatar: string
 }>>([])
 
-// 计算属性：分页后的会员列表（后端已分页）
-const paginatedMembers = computed(() => {
-  return members.value
+const levelProgress = ref<any>(null)
+const levelUpHistory = ref<any[]>([])
+
+const paginatedMembers = computed(() => members.value)
+
+const progressColor = computed(() => {
+  const pct = levelProgress.value?.currentProgress || 0
+  if (pct >= 80) return '#67C23A'
+  if (pct >= 50) return '#409EFF'
+  return '#E6A23C'
 })
 
-
-
-// 生命周期
-onMounted(() => {
-  handleSearch()
-  console.log('会员列表页面初始化')
-})
-
-// 方法
 const formatDate = (date: any) => {
   if (!date) return ''
   const d = new Date(date)
+  if (isNaN(d.getTime())) return ''
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`
 }
 
 const getVipLevelType = (vipLevel: string) => {
-  const typeMap = {
+  const typeMap: Record<string, string> = {
     'VIP1': 'info',
     'VIP2': 'primary',
     'VIP3': 'success',
     'VIP4': 'warning',
     'VIP5': 'danger'
   }
-  return typeMap[vipLevel as keyof typeof typeMap] || 'default'
+  return typeMap[vipLevel] || 'default'
+}
+
+const getTriggerTypeDesc = (type: string) => {
+  const map: Record<string, string> = {
+    'ORDER_COMPLETE': '订单完成',
+    'POINTS_CHANGE': '积分变动',
+    'SCHEDULED': '定时任务',
+    'MANUAL': '手动晋级'
+  }
+  return map[type] || type
 }
 
 const handleSearch = async () => {
@@ -347,10 +426,21 @@ const handleSearch = async () => {
         pageSize: pageSize.value
       }
     })
-    members.value = response.data.data.list
-    total.value = response.data.data.total
-    // 暂时注释统计数据调用，因为API文档中没有相关接口
-    // await calculateStats()
+    members.value = response.data.data.list || []
+    total.value = response.data.data.total || 0
+
+    if (response.data.data.totalMembers !== undefined) {
+      memberStats.value.total = response.data.data.totalMembers || 0
+    }
+    if (response.data.data.activeMembers !== undefined) {
+      memberStats.value.active = response.data.data.activeMembers || 0
+    }
+    if (response.data.data.newToday !== undefined) {
+      memberStats.value.newToday = response.data.data.newToday || 0
+    }
+    if (response.data.data.vipCount !== undefined) {
+      memberStats.value.vip = response.data.data.vipCount || 0
+    }
   } catch (error) {
     ElMessage.error('获取会员列表失败')
     console.error('获取会员列表失败:', error)
@@ -370,9 +460,52 @@ const handleCurrentChange = (current: number) => {
   handleSearch()
 }
 
-const handleViewMember = (member: typeof members.value[0]) => {
+const fetchLevelInfo = async (memberId: string) => {
+  try {
+    const response = await axios.get(`/api/admin/members/${memberId}/level`)
+    if (response.data.code === 200) {
+      levelProgress.value = response.data.data.progress
+      if (response.data.data.currentLevel) {
+        currentMember.value.vipLevel = response.data.data.currentLevel.levelCode
+      }
+      if (response.data.data.nextLevel) {
+        currentMember.value.nextLevel = response.data.data.nextLevel.levelCode || response.data.data.nextLevel.levelName
+      }
+      if (response.data.data.currentStats) {
+        currentMember.value.totalConsumption = response.data.data.currentStats.totalConsumption || 0
+        currentMember.value.points = response.data.data.currentStats.totalPoints || 0
+        currentMember.value.levelUpTime = response.data.data.currentStats.levelUpTime || ''
+      }
+    }
+  } catch (error) {
+    console.error('获取等级信息失败:', error)
+    levelProgress.value = null
+  }
+}
+
+const fetchLevelHistory = async (memberId: string) => {
+  historyLoading.value = true
+  try {
+    const response = await axios.get(`/api/admin/members/${memberId}/level/history`, {
+      params: { page: 1, pageSize: 50 }
+    })
+    if (response.data.code === 200) {
+      levelUpHistory.value = response.data.data.list || []
+    }
+  } catch (error) {
+    console.error('获取晋级历史失败:', error)
+    levelUpHistory.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+const handleViewMember = async (member: typeof members.value[0]) => {
   Object.assign(currentMember.value, member)
+  detailActiveTab.value = 'info'
   memberDetailVisible.value = true
+  fetchLevelInfo(member.id)
+  fetchLevelHistory(member.id)
 }
 
 const handleEditMember = (member: typeof members.value[0]) => {
@@ -389,10 +522,34 @@ const handleEditMember = (member: typeof members.value[0]) => {
   memberEditVisible.value = true
 }
 
+const handleUpgradeMember = async (member: typeof members.value[0]) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要手动触发会员「${member.nickname || member.username}」的晋级检查吗？`,
+      '晋级确认',
+      { confirmButtonText: '确定', cancelButtonText: '取消', type: 'info' }
+    )
+    const response = await axios.post(`/api/admin/members/${member.id}/level/upgrade`)
+    if (response.data.code === 200) {
+      if (response.data.data.upgraded) {
+        ElMessage.success(`会员已从「${response.data.data.fromLevel}」升级到「${response.data.data.toLevel}」！`)
+      } else {
+        ElMessage.info('该会员暂不满足升级条件')
+      }
+      handleSearch()
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error('晋级操作失败')
+      console.error('晋级操作失败:', error)
+    }
+  }
+}
+
 const handleToggleStatus = (member: typeof members.value[0]) => {
   const newStatus = member.status === 'active' ? 'inactive' : 'active'
   const actionText = newStatus === 'active' ? '启用' : '禁用'
-  
+
   ElMessageBox.confirm(
     `确定要${actionText}这个会员吗？`,
     `${actionText}确认`,
@@ -403,24 +560,18 @@ const handleToggleStatus = (member: typeof members.value[0]) => {
     }
   ).then(async () => {
     try {
-      await axios.put(`/api/admin/members/${member.id}`, {
-        status: newStatus
-      })
+      await axios.put(`/api/admin/members/${member.id}`, { status: newStatus })
       const index = members.value.findIndex(m => m.id === member.id)
       if (index !== -1) {
         const memberToUpdate = members.value[index]
-        if (memberToUpdate) {
-          memberToUpdate.status = newStatus
-          ElMessage.success(`${actionText}会员成功`)
-        }
+        if (memberToUpdate) memberToUpdate.status = newStatus
       }
+      ElMessage.success(`${actionText}会员成功`)
     } catch (error) {
       ElMessage.error(`${actionText}会员失败`)
       console.error(`${actionText}会员失败:`, error)
     }
-  }).catch(() => {
-    // 取消操作
-  })
+  }).catch(() => {})
 }
 
 const handleSaveEdit = async () => {
@@ -433,13 +584,22 @@ const handleSaveEdit = async () => {
         members.value[index] = {
           id: existingMember.id,
           createTime: existingMember.createTime,
+          createdAt: existingMember.createdAt,
           lastLoginTime: existingMember.lastLoginTime,
+          levelUpTime: existingMember.levelUpTime,
           avatar: existingMember.avatar,
-          ...editForm.value
+          username: editForm.value.username,
+          nickname: editForm.value.nickname,
+          phone: editForm.value.phone,
+          vipLevel: editForm.value.vipLevel,
+          nextLevel: existingMember.nextLevel,
+          points: editForm.value.points,
+          totalConsumption: existingMember.totalConsumption,
+          balance: editForm.value.balance,
+          status: editForm.value.status
         }
       }
     }
-    // 暂时注释统计数据调用，因为API文档中没有相关接口
     memberEditVisible.value = false
     ElMessage.success('编辑会员成功')
   } catch (error) {
@@ -447,6 +607,11 @@ const handleSaveEdit = async () => {
     console.error('编辑会员失败:', error)
   }
 }
+
+onMounted(() => {
+  handleSearch()
+  console.log('会员列表页面初始化')
+})
 </script>
 
 <style scoped>
@@ -553,11 +718,6 @@ const handleSaveEdit = async () => {
   margin-bottom: 30px;
 }
 
-.member-table .el-table {
-  border-radius: 8px;
-  overflow: hidden;
-}
-
 .member-table .el-table th {
   background-color: #fafafa;
   font-weight: bold;
@@ -573,6 +733,48 @@ const handleSaveEdit = async () => {
   padding: 20px 0;
 }
 
+.level-progress-section {
+  margin-top: 24px;
+  padding: 20px;
+  background: #f9fafb;
+  border-radius: 8px;
+}
+
+.level-progress-section h4 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  color: #333;
+}
+
+.progress-bar-wrapper {
+  text-align: center;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #333;
+}
+
+.progress-text {
+  font-size: 13px;
+  color: #666;
+}
+
+.progress-detail {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #888;
+}
+
 .edit-form {
   max-height: 500px;
   overflow-y: auto;
@@ -584,7 +786,6 @@ const handleSaveEdit = async () => {
   gap: 10px;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .member-list-container {
     padding: 10px;
@@ -621,6 +822,11 @@ const handleSaveEdit = async () => {
 
   .member-table {
     overflow-x: auto;
+  }
+
+  .progress-detail {
+    flex-direction: column;
+    gap: 8px;
   }
 }
 

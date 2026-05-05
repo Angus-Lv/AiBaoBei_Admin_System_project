@@ -100,13 +100,6 @@ const router = createRouter({
     },
 
     {
-      path: '/marketing/points-gifts',
-      name: 'pointsGifts',
-      component: () => import('./views/marketing/PointsGifts.vue'),
-      meta: { title: '积分礼品' }
-    },
-
-    {
       path: '/system/user-setting',
       name: 'userSetting',
       component: () => import('./views/system/UserSetting.vue'),
@@ -159,12 +152,6 @@ const router = createRouter({
       meta: { title: '充值管理' }
     },
     {
-      path: '/members/signin',
-      name: 'signinManagement',
-      component: () => import('./views/members/SignInManagement.vue'),
-      meta: { title: '签到管理' }
-    },
-    {
       path: '/members/point',
       name: 'pointManagement',
       component: () => import('./views/members/PointManagement.vue'),
@@ -175,6 +162,12 @@ const router = createRouter({
       name: 'pointExchange',
       component: () => import('./views/members/PointExchange.vue'),
       meta: { title: '积分兑换' }
+    },
+    {
+      path: '/members/level-config',
+      name: 'levelConfig',
+      component: () => import('./views/members/LevelConfig.vue'),
+      meta: { title: '等级配置' }
     }
   ]
 })

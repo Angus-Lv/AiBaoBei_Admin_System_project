@@ -79,7 +79,6 @@
                 <el-checkbox label="order_manage">订单管理</el-checkbox>
                 <el-checkbox label="member_manage">会员管理</el-checkbox>
                 <el-checkbox label="service_manage">服务管理</el-checkbox>
-                <el-checkbox label="marketing_manage">营销管理</el-checkbox>
                 <el-checkbox label="system_manage">系统管理</el-checkbox>
               </el-checkbox-group>
               
@@ -120,7 +119,6 @@ const permissions = ref([
   'order_manage',
   'member_manage',
   'service_manage',
-  'marketing_manage',
   'system_manage'
 ])
 

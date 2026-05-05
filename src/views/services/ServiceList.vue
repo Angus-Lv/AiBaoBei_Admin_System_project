@@ -86,29 +86,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="服务分类" width="120" align="center">
-            <template #default="scope">
-              <el-tag type="info" effect="dark" size="default">
-                {{ getCategoryName(scope.row.category) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="服务价格" width="120" align="center">
-            <template #default="scope">
-              <div class="service-price">
-                <el-icon><Money /></el-icon>
-                <span class="price-text">¥{{ scope.row.price }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="服务时长" width="120" align="center">
-            <template #default="scope">
-              <div class="service-duration">
-                <el-icon><Clock /></el-icon>
-                {{ scope.row.duration }}分钟
-              </div>
-            </template>
-          </el-table-column>
+
           <el-table-column label="服务次数" width="120" align="center">
             <template #default="scope">
               <div class="service-count">
@@ -136,14 +114,14 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right" align="center">
+          <el-table-column label="操作" width="200" fixed="right" align="center">
             <template #default="scope">
               <div class="action-buttons">
                 <el-button
                   type="primary"
                   size="small"
-                  link
                   @click="handleViewService(scope.row)"
+                  style="margin-bottom: 8px; width: 80px;"
                 >
                   <el-icon><View /></el-icon>
                   查看
@@ -151,8 +129,8 @@
                 <el-button
                   type="success"
                   size="small"
-                  link
                   @click="handleEditService(scope.row)"
+                  style="margin-bottom: 8px; width: 80px;"
                 >
                   <el-icon><Edit /></el-icon>
                   编辑
@@ -160,10 +138,9 @@
                 <el-button
                   :type="scope.row.status === 'active' ? 'danger' : 'success'"
                   size="small"
-                  link
                   @click="handleToggleStatus(scope.row)"
+                  style="width: 80px;"
                 >
-                  <el-icon>{{ scope.row.status === 'active' ? 'Close' : 'Check' }}</el-icon>
                   {{ scope.row.status === 'active' ? '下架' : '上架' }}
                 </el-button>
               </div>
@@ -855,13 +832,15 @@ onMounted(async () => {
 .action-buttons {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
 .action-buttons .el-button {
   transition: all 0.3s ease;
   font-weight: 600;
   padding: 6px 12px;
+  white-space: nowrap;
 }
 
 .action-buttons .el-button:hover {
